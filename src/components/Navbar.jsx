@@ -1,21 +1,48 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { authClient, useSession } from "@/lib/auth-client";
+import {
+  CalendarDays,
+  ChevronDown,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Settings,
+  Sparkles,
+  UserRound,
+  X,
+} from "lucide-react";
 import Logo from "./Logo";
+import ThemeToggle from "./ThemeToggle";
+import { authClient, useSession } from "@/lib/auth-client";
 import { useToast } from "./ToastProvider";
+import { initials, label } from "@/lib/format";
+
+const PUBLIC_LINKS = [
+  { href: "/", label: "Home" },
+  { href: "/doctors", label: "Find Specialists" },
+  { href: "/departments", label: "Clinics & Departments" },
+  { href: "/how-it-works", label: "How It Works" },
+  { href: "/ai-assistant", label: "AI Health Assistant" },
+];
+
+function dashboardHref(role) {
+  if (role === "admin") return "/dashboard/admin";
+  if (role === "operator") return "/dashboard/operator";
+  return "/dashboard/patient";
+}
 
 export default function Navbar() {
-  const { data: session } = useSession();
+  const { data: session, isPending } = useSession();
+  const user = session?.user;
   const pathname = usePathname();
   const router = useRouter();
   const toast = useToast();
-  const profileRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [logoutLoading, setLogoutLoading] = useState(false);
+  const profileRef = useRef(null);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -23,155 +50,154 @@ export default function Navbar() {
   }, [pathname]);
 
   useEffect(() => {
-    function handleKey(event) {
-      if (event.key === "Escape") {
-        setMenuOpen(false);
-        setProfileOpen(false);
-      }
-    }
-
-    function handleOutsideClick(event) {
+    const onClick = (event) => {
       if (profileRef.current && !profileRef.current.contains(event.target)) {
         setProfileOpen(false);
       }
-    }
-
-    window.addEventListener("keydown", handleKey);
-    document.addEventListener("mousedown", handleOutsideClick);
-
+    };
+    const onKey = (event) => {
+      if (event.key === "Escape") {
+        setProfileOpen(false);
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("keydown", handleKey);
-      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
     };
   }, []);
 
-  const user = session?.user;
-  const dashboardLink = user?.role === "admin" ? "/dashboard/admin" : "/dashboard/customer";
+  const handleLogout = async () => {
+    await authClient.signOut();
+    toast.success("You have signed out safely.");
+    setProfileOpen(false);
+    setMenuOpen(false);
+    router.push("/");
+    router.refresh();
+  };
 
-  async function logout() {
-    try {
-      setLogoutLoading(true);
-      await authClient.signOut();
-      setProfileOpen(false);
-      setMenuOpen(false);
-      toast("Signed out.");
-      router.push("/");
-      router.refresh();
-    } catch (error) {
-      toast(error.message || "Could not sign out.", "error");
-    } finally {
-      setLogoutLoading(false);
-    }
-  }
+  const isActive = (href) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   return (
     <header className="site-header">
-      <div className="container navbar">
+      <div className="container nav-inner">
         <Logo />
 
-        <button
-          className="menu-toggle"
-          onClick={() => setMenuOpen((open) => !open)}
-          aria-label="Toggle navigation menu"
-          aria-expanded={menuOpen}
-          aria-controls={menuOpen ? "mobile-navigation" : undefined}
-        >
-          ☰
-        </button>
-
         <nav className="nav-links" aria-label="Main navigation">
-          <Link
-            href="/"
-            className={`nav-link ${pathname === "/" ? "active" : ""}`}
-            aria-current={pathname === "/" ? "page" : undefined}
-          >
-            Home
-          </Link>
-          <Link
-            href="/services"
-            className={`nav-link ${pathname.startsWith("/services") ? "active" : ""}`}
-            aria-current={pathname.startsWith("/services") ? "page" : undefined}
-          >
-            Browse Services
-          </Link>
+          {PUBLIC_LINKS.map((link) => (
+            <Link key={link.href} href={link.href} className={`nav-link ${isActive(link.href) ? "active" : ""}`}>
+              {link.label}
+            </Link>
+          ))}
         </nav>
 
         <div className="nav-actions">
-          {user ? (
+          <ThemeToggle />
+          {!isPending && user ? (
             <div className="profile-menu" ref={profileRef}>
               <button
-                className="profile-button"
+                type="button"
+                className="profile-trigger"
                 onClick={() => setProfileOpen((open) => !open)}
                 aria-expanded={profileOpen}
                 aria-haspopup="menu"
-                aria-controls={profileOpen ? "profile-menu" : undefined}
               >
                 {user.image ? (
                   <img src={user.image} alt="" className="avatar" />
                 ) : (
-                  <span className="avatar">{user.name?.charAt(0).toUpperCase()}</span>
+                  <span className="avatar avatar-initials">{initials(user.name)}</span>
                 )}
-                <span>{user.name?.split(" ")[0]}</span>
+                <span className="profile-meta">
+                  <span className="profile-name">{user.name}</span>
+                  <span className="role-badge">{label(user.role)}</span>
+                </span>
+                <ChevronDown size={15} />
               </button>
 
               {profileOpen && (
-                <div id="profile-menu" className="dropdown" role="menu">
-                  <div className="dropdown-name">{user.name}</div>
-                  <Link href={dashboardLink} className="dropdown-item" role="menuitem">
-                    Dashboard
+                <div className="profile-dropdown" role="menu">
+                  <div className="dropdown-header">
+                    <strong>{user.name}</strong>
+                    <span>{user.email}</span>
+                    <span className="role-badge">{label(user.role)}</span>
+                  </div>
+                  <Link href={dashboardHref(user.role)} className="dropdown-item" role="menuitem">
+                    <LayoutDashboard size={16} /> Dashboard
                   </Link>
-                  <button
+                  <Link
+                    href={user.role === "operator" ? "/dashboard/operator/patients" : "/dashboard/patient/appointments"}
                     className="dropdown-item"
-                    onClick={logout}
-                    disabled={logoutLoading}
                     role="menuitem"
                   >
-                    {logoutLoading ? "Signing out..." : "Logout"}
+                    <CalendarDays size={16} />
+                    {user.role === "operator" ? "Schedule Queue" : "My Appointments"}
+                  </Link>
+                  <Link href="/profile" className="dropdown-item" role="menuitem">
+                    <Settings size={16} /> Profile Settings
+                  </Link>
+                  <Link href="/ai-assistant" className="dropdown-item" role="menuitem">
+                    <Sparkles size={16} /> AI Health Assistant
+                  </Link>
+                  <button type="button" className="dropdown-item danger" onClick={handleLogout} role="menuitem">
+                    <LogOut size={16} /> Logout
                   </button>
                 </div>
               )}
             </div>
           ) : (
-            <>
-              <Link href="/sign-in" className="btn btn-outline btn-small">
-                Sign In
+            <div className="auth-links">
+              <Link href="/sign-in" className="btn btn-ghost btn-small">
+                <UserRound size={15} /> Login
               </Link>
               <Link href="/sign-up" className="btn btn-primary btn-small">
-                Sign Up
+                Register
               </Link>
-            </>
+            </div>
           )}
+
+          <button
+            type="button"
+            className="icon-button mobile-toggle"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </div>
       </div>
 
       {menuOpen && (
-        <nav id="mobile-navigation" className="mobile-menu" aria-label="Mobile navigation">
-          <Link href="/" className="nav-link" onClick={() => setMenuOpen(false)}>
-            Home
-          </Link>
-          <Link href="/services" className="nav-link" onClick={() => setMenuOpen(false)}>
-            Browse Services
-          </Link>
-          {user ? (
-            <>
-              <Link href={dashboardLink} className="btn btn-primary" onClick={() => setMenuOpen(false)}>
-                Dashboard
+        <div className="mobile-nav">
+          <div className="container mobile-nav-inner">
+            {PUBLIC_LINKS.map((link) => (
+              <Link key={link.href} href={link.href} className={`mobile-nav-link ${isActive(link.href) ? "active" : ""}`}>
+                {link.label}
               </Link>
-              <button className="btn btn-outline" onClick={logout} disabled={logoutLoading}>
-                {logoutLoading ? "Signing out..." : "Logout"}
-              </button>
-            </>
-          ) : (
-            <>
-              <Link href="/sign-in" className="btn btn-outline" onClick={() => setMenuOpen(false)}>
-                Sign In
-              </Link>
-              <Link href="/sign-up" className="btn btn-primary" onClick={() => setMenuOpen(false)}>
-                Sign Up
-              </Link>
-            </>
-          )}
-        </nav>
+            ))}
+            <div className="mobile-nav-divider" />
+            {user ? (
+              <>
+                <Link href={dashboardHref(user.role)} className="mobile-nav-link">
+                  Dashboard ({label(user.role)})
+                </Link>
+                <Link href="/profile" className="mobile-nav-link">
+                  Profile Settings
+                </Link>
+                <button type="button" className="btn btn-outline btn-block" onClick={handleLogout}>
+                  <LogOut size={16} /> Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <Link href="/sign-in" className="btn btn-outline btn-block">Login</Link>
+                <Link href="/sign-up" className="btn btn-primary btn-block">Register</Link>
+              </>
+            )}
+          </div>
+        </div>
       )}
     </header>
   );

@@ -1,19 +1,17 @@
 import Link from "next/link";
+import { HeartPulse } from "lucide-react";
 
-export default function Logo({ href = "/" }) {
+export default function Logo({ compact = false }) {
   return (
-    <Link href={href} className="logo" aria-label="SalonBook home">
-      <svg className="logo-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-        <circle className="logo-circle" cx="20" cy="20" r="18" />
-        <g className="logo-petals">
-          <path d="M20 20C14 15 14 10 20 8C26 10 26 15 20 20Z" />
-          <path d="M20 20C25 14 30 14 32 20C30 26 25 26 20 20Z" />
-          <path d="M20 20C26 25 26 30 20 32C14 30 14 25 20 20Z" />
-          <path d="M20 20C15 26 10 26 8 20C10 14 15 14 20 20Z" />
-        </g>
-        <circle className="logo-center" cx="20" cy="20" r="3" />
-      </svg>
-      <span>SalonBook</span>
+    <Link href="/" className="brand" aria-label="CareSync home">
+      <span className="brand-mark" aria-hidden="true">
+        <HeartPulse size={22} strokeWidth={2.3} />
+      </span>
+      {!compact && (
+        <span className="brand-text">
+          Care<span>Sync</span>
+        </span>
+      )}
     </Link>
   );
 }

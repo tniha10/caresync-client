@@ -2,69 +2,93 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  Activity,
+  CalendarCheck,
+  CalendarPlus,
+  ClipboardList,
+  CreditCard,
+  LayoutDashboard,
+  MessageSquare,
+  Settings,
+  ShieldCheck,
+  Users,
+  Wallet,
+} from "lucide-react";
+import Logo from "./Logo";
+import ThemeToggle from "./ThemeToggle";
 import Loading from "./Loading";
-import useAuthGuard from "@/hooks/useAuthGuard";
+import { useAuthGuard } from "@/hooks/useAuthGuard";
+import { label } from "@/lib/format";
 
-const customerLinks = [
-  { href: "/dashboard/customer", label: "Overview" },
-  { href: "/dashboard/customer/appointments", label: "My Appointments" },
-  { href: "/dashboard/customer/payments", label: "Payment History" },
-  { href: "/dashboard/customer/profile", label: "My Profile" },
-];
-
-const adminLinks = [
-  { href: "/dashboard/admin", label: "Overview" },
-  { href: "/dashboard/admin/services", label: "Manage Services" },
-  { href: "/dashboard/admin/appointments", label: "Manage Appointments" },
-  { href: "/dashboard/admin/users", label: "Manage Users" },
-  { href: "/dashboard/admin/transactions", label: "Transactions" },
-  { href: "/dashboard/admin/profile", label: "My Profile" },
-];
+const NAV = {
+  patient: [
+    { href: "/dashboard/patient", label: "Overview", icon: LayoutDashboard, exact: true },
+    { href: "/dashboard/patient/appointments", label: "My Appointments", icon: CalendarCheck },
+    { href: "/dashboard/patient/payments", label: "Payment History", icon: CreditCard },
+    { href: "/dashboard/patient/profile", label: "Profile Settings", icon: Settings },
+  ],
+  operator: [
+    { href: "/dashboard/operator", label: "Overview", icon: LayoutDashboard, exact: true },
+    { href: "/dashboard/operator/slots", label: "Manage Slots", icon: CalendarPlus },
+    { href: "/dashboard/operator/patients", label: "Patients Queue", icon: Users },
+    { href: "/dashboard/operator/analytics", label: "Analytics & Earnings", icon: Activity },
+    { href: "/dashboard/operator/profile", label: "Doctor Profile", icon: Settings },
+  ],
+  admin: [
+    { href: "/dashboard/admin", label: "Overview", icon: LayoutDashboard, exact: true },
+    { href: "/dashboard/admin/doctors", label: "Doctor Verification", icon: ShieldCheck },
+    { href: "/dashboard/admin/appointments", label: "Appointments", icon: ClipboardList },
+    { href: "/dashboard/admin/users", label: "Users & Roles", icon: Users },
+    { href: "/dashboard/admin/transactions", label: "Transaction Audit", icon: Wallet },
+    { href: "/dashboard/admin/analytics", label: "Global Analytics", icon: Activity },
+    { href: "/dashboard/admin/contact", label: "Support Tickets", icon: MessageSquare },
+    { href: "/dashboard/admin/profile", label: "Profile Settings", icon: Settings },
+  ],
+};
 
 export default function DashboardLayout({ role, title, subtitle, children }) {
   const { ready, user } = useAuthGuard(role);
   const pathname = usePathname();
-  const links = role === "admin" ? adminLinks : customerLinks;
-  const activeHref = links.reduce((best, link) => {
-    const matches = pathname === link.href || pathname.startsWith(`${link.href}/`);
-    return matches && link.href.length > best.length ? link.href : best;
-  }, "");
+  const links = NAV[role] || [];
 
-  if (!ready) {
-    return (
-      <div className="container section-tight">
-        <Loading text="Checking your account..." />
-      </div>
-    );
-  }
+  if (!ready) return <Loading text="Preparing your dashboard..." />;
 
   return (
     <div className="dashboard-shell">
-      <aside className="sidebar">
-        <div className="sidebar-title">{role === "admin" ? "Admin Dashboard" : "Customer Dashboard"}</div>
-        <nav className="sidebar-links" aria-label="Dashboard navigation">
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={`sidebar-link ${activeHref === link.href ? "active" : ""}`}
-            >
-              {link.label}
-            </Link>
-          ))}
+      <aside className="dashboard-sidebar">
+        <div className="sidebar-top">
+          <Logo />
+          <span className="role-badge">{label(role)}</span>
+        </div>
+        <nav className="sidebar-nav" aria-label="Dashboard navigation">
+          {links.map(({ href, label: itemLabel, icon: Icon, exact }) => {
+            const active = exact ? pathname === href : pathname.startsWith(href);
+            return (
+              <Link key={href} href={href} className={`sidebar-link ${active ? "active" : ""}`}>
+                <Icon size={17} /> <span>{itemLabel}</span>
+              </Link>
+            );
+          })}
         </nav>
+        <div className="sidebar-foot">
+          <Link href="/" className="sidebar-link"><LayoutDashboard size={16} /> Public Website</Link>
+        </div>
       </aside>
 
-      <section className="dashboard-main">
-        <div className="dashboard-topbar">
+      <div className="dashboard-content">
+        <header className="dashboard-topbar">
           <div>
             <h1>{title}</h1>
-            {subtitle && <p className="muted">{subtitle}</p>}
+            {subtitle && <p>{subtitle}</p>}
           </div>
-          <span className="tag">Signed in as {user?.name}</span>
-        </div>
-        {children}
-      </section>
+          <div className="topbar-actions">
+            <span className="signed-in-as">Signed in as <strong>{user.name}</strong></span>
+            <ThemeToggle />
+          </div>
+        </header>
+        <div className="dashboard-body">{children}</div>
+      </div>
     </div>
   );
 }
