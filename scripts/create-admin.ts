@@ -1,4 +1,4 @@
-// Run with: npm run create-admin -- <email> <STRONG_PASSWORD> <ADMIN_SETUP_KEY>
+// Run with: npm run create-admin -- <email> <STRONG_PASSWORD> <ADMIN_SETUP_KEY> [name]
 import { loadEnvConfig } from "@next/env";
 
 async function createAdmin() {
@@ -10,10 +10,12 @@ async function createAdmin() {
     import("../src/lib/auth"),
   ]);
 
-  const [, , email, password, setupKey] = process.argv;
+  const [, , email, password, setupKey, adminName] = process.argv;
 
   if (!email || !password || !setupKey) {
-    throw new Error("Usage: npm run create-admin -- <email> <password> <ADMIN_SETUP_KEY>");
+    throw new Error(
+      "Usage: npm run create-admin -- <email> <STRONG_PASSWORD> <ADMIN_SETUP_KEY> [name]"
+    );
   }
 
   if (!process.env.ADMIN_SETUP_KEY || setupKey !== process.env.ADMIN_SETUP_KEY) {
@@ -24,9 +26,16 @@ async function createAdmin() {
     throw new Error("MONGODB_URI is missing from .env.local.");
   }
 
+  if (password.length < 12) {
+    throw new Error("Admin password must be at least 12 characters.");
+  }
+  if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
+    throw new Error("Admin password must include uppercase, lowercase and a number.");
+  }
+
   const result = await auth.api.signUpEmail({
     body: {
-      name: "Salon Admin",
+      name: adminName?.trim() || "CareSync Administrator",
       email,
       password,
     },
@@ -56,7 +65,7 @@ async function createAdmin() {
     await client.close();
   }
 
-  console.log(`Admin account created for ${email}`);
+  console.log(`CareSync admin account created for ${email}`);
 }
 
 createAdmin().catch((error) => {

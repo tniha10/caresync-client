@@ -1,44 +1,30 @@
-# SalonBook Client
+# CareSync Client
 
-Next.js frontend for SalonBook, an appointment booking platform for a hair and beauty salon.
+Next.js 15 (App Router) frontend for **CareSync**, a role-based telehealth and specialist care booking platform for patients, verified doctors/operators and administrators.
 
-- **Live website:** https://salonbook-client-silk.vercel.app/
-- **Client repository:** https://github.com/tniha10/salonbook-client
-- **Server repository:** https://github.com/tniha10/salonbook-server
+> **Deployment status:** live URL and repository URLs are intentionally left as placeholders until the project is deployed and pushed. Do not treat sample credentials or sample seeded profiles as real clinical data.
+
+- **Live website:** `PLACEHOLDER — add your Vercel deployment URL`
+- **Client repository:** `PLACEHOLDER — add your GitHub client repository URL`
+- **Server repository:** `PLACEHOLDER — add your GitHub server repository URL`
 
 ## Features
 
-- Responsive public home and service browsing pages
-- Search, category filter and price sorting
-- Email/password and Google sign-in with Better Auth
-- Protected service details and appointment booking
-- Customer dashboard: overview, appointments, payment history, profile
-- Admin dashboard: overview, services, appointments, users, transactions, profile
-- Stripe Checkout redirect with read-only payment success page
-- Reusable cards, badges, loading states, toasts and confirmation dialogs
-- Role checks and blocked-account redirects
+- **Public site:** animated hero and specialist search, live verified doctor directory with compound filters and pagination, doctor profiles with real-time slot booking, 6 department cards, 4-step workflow, About Us, Contact with support ticket creation, and an AI Health Assistant (general guidance only, never diagnosis or prescriptions).
+- **Authentication:** Better Auth with email/password, optional Google OAuth, registration role selection (Patient or Doctor/Operator), password rules, HTTP-only session cookies, JWT tokens for the Express API, blocked-account handling, private route protection and secure logout. Public registration can never create an admin.
+- **Patient dashboard** (`/dashboard/patient`): appointments with status badges, backend-verified payments and downloadable PDF receipts, pending cancellation, consultation notes, and post-visit rating/feedback.
+- **Operator dashboard** (`/dashboard/operator`): session-derived doctor identity, doctor credential application and profile editing, consultation slot CRUD with server-side overlap/duplicate prevention, patient queue with symptoms/history, attendance, status workflow, prescriptions/downloadable notes, and live MongoDB aggregation analytics/earnings.
+- **Admin dashboard** (`/dashboard/admin`): license document review and approve/reject, suspend/reactivate, user role management and blocking, global appointments with cancellation/refunds, transaction audit, global analytics and support ticket triage.
+- **UI/UX:** responsive clinical teal design system, dark/light theme toggle with persistence, Lucide icons, Sonner toasts, Framer Motion hero/reveal animations, loading/empty/error states, PDF receipt and consultation note downloads.
 
 ## Tech stack
 
-- Next.js 15 (App Router)
-- React 19
-- Better Auth with MongoDB adapter and JWT plugin
-- Plain CSS with the SalonBook palette colors and intentional shades
-- Node.js 18.18 or later
+- Next.js 15 (App Router), React 19
+- Better Auth (`@better-auth/mongo-adapter`, JWT plugin)
+- Tailored CSS design tokens (no UI framework lock-in)
+- Lucide React, Sonner, Framer Motion, jsPDF
 
-## Project structure
-
-```text
-src/
-  app/                 # Pages and layouts
-  components/          # Reusable UI components
-  hooks/               # Auth guard
-  lib/                 # Auth client, API helper, constants, formatters
-scripts/
-  create-admin.ts      # Secure first-admin creation script
-```
-
-## Getting started
+## Setup
 
 1. Install dependencies:
 
@@ -46,26 +32,19 @@ scripts/
    npm install
    ```
 
-2. Create your local environment file from `.env.example`:
+2. Create `.env.local` from `.env.example` (PowerShell: `copy .env.example .env.local`) and configure:
 
-   ```bash
-   cp .env.example .env.local
-   ```
+   | Variable | Description |
+   | --- | --- |
+   | `MONGODB_URI` | MongoDB connection string (same database as the server) |
+   | `MONGODB_DB_NAME` | Database name, e.g. `caresync` |
+   | `BETTER_AUTH_SECRET` | Long random signing secret (64+ chars) |
+   | `BETTER_AUTH_URL` | Full client origin, e.g. `http://localhost:3000` |
+   | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google OAuth credentials |
+   | `ADMIN_SETUP_KEY` | Private setup key used only by the first-admin script |
+   | `NEXT_PUBLIC_API_URL` | Express API base URL, e.g. `http://localhost:5000` |
 
-   On Windows PowerShell, use `copy .env.example .env.local` instead.
-
-   Set these variables locally:
-
-   - `MONGODB_URI` - your MongoDB connection string
-   - `MONGODB_DB_NAME` - database name
-   - `BETTER_AUTH_SECRET` - a long random secret
-   - `BETTER_AUTH_URL` - full client origin
-   - `GOOGLE_CLIENT_ID` - Google OAuth client ID
-   - `GOOGLE_CLIENT_SECRET` - Google OAuth client secret
-   - `ADMIN_SETUP_KEY` - private key used only by the admin creation script
-   - `NEXT_PUBLIC_API_URL` - base URL of the Express server
-
-   Use the exact same `MONGODB_URI` and `MONGODB_DB_NAME` values in both projects; the client's Better Auth/admin script and the server API read and write the same database.
+   Never commit `.env.local` or real credentials. Only `.env.example` is tracked.
 
 3. Start the development server:
 
@@ -73,54 +52,48 @@ scripts/
    npm run dev
    ```
 
-   Open `http://localhost:3000`.
-
-Never commit `.env.local` or any real key. Only `.env.example` is tracked.
+   Open `http://localhost:3000`. The Express server must also be running for live data and API actions.
 
 ## First admin account
 
-Public sign-up always creates customers. After the server is configured, create the first admin with:
+Public sign-up creates only `user` (patient) or `operator` (doctor) accounts. After setting `ADMIN_SETUP_KEY` and starting the Next.js app (so the JWKS endpoint is reachable), bootstrap the first admin:
 
 ```bash
-npm run create-admin -- <email> <STRONG_PASSWORD> <ADMIN_SETUP_KEY>
+npm run create-admin -- <admin@example.com> <STRONG_12_PLUS_CHAR_PASSWORD> <ADMIN_SETUP_KEY> "CareSync Admin"
 ```
 
-Use a strong password and the same `ADMIN_SETUP_KEY` value from your local environment. Replace all `<...>` placeholders before running the command.
-
-## Available scripts
+## Scripts
 
 | Script | Purpose |
 | --- | --- |
 | `npm run dev` | Start Next.js in development mode |
 | `npm run build` | Create a production build |
 | `npm start` | Serve the production build |
-| `npm run lint` | Run ESLint through `next lint` (prints a Next.js 15 deprecation warning) |
+| `npm run lint` | Run ESLint through `next lint` |
 | `npm run create-admin -- ...` | Create the first admin account |
 
-## OAuth and payment callbacks
+## Callback URLs
+
+Configure these on the corresponding providers:
 
 - Google OAuth callback: `<BETTER_AUTH_URL>/api/auth/callback/google`
-- Stripe success URL: `<CLIENT_URL>/payment/success?session_id={CHECKOUT_SESSION_ID}`
-- Stripe cancel URL: `<CLIENT_URL>/payment/cancel?appointment_id=<appointmentId>`
+- Stripe success URL: `<CLIENT_URL>/payment/success?session_id={CHECKOUT_SESSION_ID}&ref=...`
+- Stripe cancel URL: `<CLIENT_URL>/payment/cancel?appointment_id=...`
+- SSLCommerz success/fail/cancel/IPN: `<SERVER_URL>/api/payments/sslcommerz/*` (set `CLIENT_URL` on the server so gateways redirect back here)
 
-`CLIENT_URL` is configured in the server project.
+Payment callbacks are read-only on the client. Appointment confirmation happens only in the Express backend after Stripe webhook verification or SSLCommerz `validateOrder` validation.
 
-## Deployment
+## Deployment (Vercel)
 
-This project is ready to deploy on Vercel or any Node-compatible Next.js host.
-
-1. Import this folder as its own project/repository.
-2. Add every variable from `.env.example` in the host's environment settings.
-3. Set `BETTER_AUTH_URL` to the deployed client origin.
-4. Set `NEXT_PUBLIC_API_URL` to the deployed server origin.
-5. Add the deployed Google callback URL to Google Cloud Console.
-6. Make sure the server's `CLIENT_URL` points back to this deployed client.
-7. Rebuild after changing environment variables and verify sign-in, booking, admin access, uploads and payment redirects.
+1. Import `client` as its own Vercel project (independent git repository).
+2. Add every variable from `.env.example` to Vercel project settings.
+3. Set `BETTER_AUTH_URL` to the deployed Vercel origin and `NEXT_PUBLIC_API_URL` to the deployed Render API origin.
+4. Set `CLIENT_URL` and `AUTH_BASE_URL` on the Render server to the deployed Vercel origin.
+5. Add the Vercel Google callback URL to Google Cloud Console if OAuth is enabled.
+6. Redeploy after changing environment variables, then verify sign-in, role-based redirects, booking, slot management, admin verification, uploads and payment callbacks.
 
 ## Notes
 
-- The public service pages read live data from the API. Run the server seed script before testing them.
-- Production builds can run before host env vars are set, but `npm start`/deployment requires `MONGODB_URI`, `BETTER_AUTH_SECRET` and `NEXT_PUBLIC_API_URL`.
-- The payment success page only reads Stripe session information. Only the verified server webhook can mark an appointment as paid.
-- Database values stay lowercase (`active`, `pending`, `unpaid`); the UI displays capitalized labels.
-- Better Auth is configured to generate string IDs so the Express API and admin script can query the `users` collection consistently. Do not change this after creating users.
+- Sample doctors are seeded with `isSample: true`, and all sample testimonials, statistics, advisory members and partner centers are explicitly labelled as sample content.
+- `npm run build` can run before host environment variables exist, but a real production server requires `MONGODB_URI`, `BETTER_AUTH_SECRET` and `NEXT_PUBLIC_API_URL`.
+- Better Auth generates string UUIDs so the client and Express API share consistent `users._id` values.
