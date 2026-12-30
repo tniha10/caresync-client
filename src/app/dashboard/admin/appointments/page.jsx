@@ -1,162 +1,128 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ClipboardList } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import Loading from "@/components/Loading";
-import ConfirmDialog from "@/components/ConfirmDialog";
+import ErrorState from "@/components/ErrorState";
+import EmptyState from "@/components/EmptyState";
 import StatusBadge from "@/components/StatusBadge";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
 import { apiRequest } from "@/lib/api";
-import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
+import { formatDate, formatPrice } from "@/lib/format";
+import { APPOINTMENT_STATUS } from "@/lib/constants";
 
-export default function ManageAppointments() {
+export default function AdminAppointmentsPage() {
   const toast = useToast();
   const [appointments, setAppointments] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState("loading");
   const [error, setError] = useState("");
-  const [detail, setDetail] = useState(null);
+  const [filter, setFilter] = useState("all");
   const [cancelTarget, setCancelTarget] = useState(null);
-  const [busyId, setBusyId] = useState("");
+  const [cancelling, setCancelling] = useState(false);
 
   const load = useCallback(() => {
-    setLoading(true);
-    setError("");
+    setState("loading");
     apiRequest("/api/admin/appointments")
-      .then((data) => setAppointments(data.appointments))
-      .catch((loadError) => setError(loadError.message || "Could not load appointments."))
-      .finally(() => setLoading(false));
+      .then((result) => {
+        setAppointments(result.appointments || []);
+        setState("ready");
+      })
+      .catch((err) => {
+        setError(err.message);
+        setState("error");
+      });
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(load, [load]);
 
-  async function confirm(id) {
-    try {
-      setBusyId(id);
-      await apiRequest(`/api/admin/appointments/${id}/confirm`, { method: "PATCH" });
-      toast("Appointment confirmed.");
-      load();
-    } catch (error) {
-      toast(error.message, "error");
-    } finally {
-      setBusyId("");
-    }
-  }
-
-  async function cancel() {
+  async function confirmCancel() {
     if (!cancelTarget) return;
+    setCancelling(true);
     try {
-      setBusyId(cancelTarget.id);
-      await apiRequest(`/api/admin/appointments/${cancelTarget.id}/cancel`, { method: "PATCH" });
-      toast("Appointment cancelled.");
+      await apiRequest(`/api/admin/appointments/${cancelTarget.id}/cancel`, {
+        method: "PATCH",
+        body: JSON.stringify({ reason: "Cancelled by administrator" }),
+      });
+      toast.success("Appointment cancelled. Paid Stripe payments are refunded automatically.");
       setCancelTarget(null);
       load();
-    } catch (error) {
-      toast(error.message, "error");
+    } catch (err) {
+      toast.error(err.message);
     } finally {
-      setBusyId("");
+      setCancelling(false);
     }
   }
 
+  const visible = filter === "all" ? appointments : appointments.filter((a) => a.status === filter);
+
   return (
-    <DashboardLayout
-      role="admin"
-      title="Manage Appointments"
-      subtitle="Review requests and update their status."
-    >
-      {loading && <Loading text="Loading appointments..." />}
-      {!loading && error && <div className="form-error" role="alert">{error}</div>}
-      {!loading && !error && appointments.length === 0 && (
-        <div className="empty-state">No appointment requests yet.</div>
-      )}
-      {!loading && !error && appointments.length > 0 && (
+    <DashboardLayout role="admin" title="All Appointments" subtitle="Platform-wide booking oversight and administrative cancellation with Stripe refund handling.">
+      {state === "loading" && <Loading text="Loading appointments..." />}
+      {state === "error" && <ErrorState message={error} onRetry={load} />}
+      {state === "ready" && (
         <div className="panel">
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>Service</th>
-                  <th>Date / Time</th>
-                  <th>Price</th>
-                  <th>Status</th>
-                  <th>Payment</th>
-                  <th>Requested</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {appointments.map((item) => (
-                  <tr key={item.id}>
-                    <td>{item.customer?.name || "Customer"}</td>
-                    <td>{item.service?.serviceName || "Service"}</td>
-                    <td>{formatDate(item.appointmentDate)}<br /><span className="muted">{item.timeSlot}</span></td>
-                    <td>{formatPrice(item.servicePrice)}</td>
-                    <td><StatusBadge value={item.status} /></td>
-                    <td><StatusBadge value={item.paymentStatus} /></td>
-                    <td>{formatDateTime(item.createdAt)}</td>
-                    <td>
-                      <div className="action-row">
-                        <button className="btn btn-outline btn-small" onClick={() => setDetail(item)}>
-                          Details
-                        </button>
-                        {item.status === "pending" && (
-                          <button
-                            className="btn btn-primary btn-small"
-                            onClick={() => confirm(item.id)}
-                            disabled={busyId === item.id}
-                          >
-                            Confirm
-                          </button>
-                        )}
-                        {["pending", "confirmed"].includes(item.status) && (
-                          <button
-                            className="btn btn-danger btn-small"
-                            onClick={() => setCancelTarget(item)}
-                            disabled={busyId === item.id}
-                          >
+          <div className="panel-head">
+            <div className="button-row">
+              {["all", ...APPOINTMENT_STATUS].map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  className={`btn ${filter === status ? "btn-primary" : "btn-outline"} btn-small`}
+                  onClick={() => setFilter(status)}
+                >
+                  {status === "all" ? "All" : status.replace("-", " ")}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn btn-outline btn-small" onClick={load}>Refresh</button>
+          </div>
+
+          {visible.length === 0 ? (
+            <EmptyState icon={ClipboardList} title="No appointments in this view" description="Bookings made across CareSync will appear here." />
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr><th>Reference</th><th>Patient</th><th>Specialist</th><th>Date</th><th>Fee</th><th>Status</th><th>Payment</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  {visible.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.bookingReference || "—"}</td>
+                      <td><strong>{item.patientName}</strong><br /><span className="muted">{item.patientEmail}</span></td>
+                      <td>{item.doctorName}</td>
+                      <td>{formatDate(item.date)} · {item.startTimeLabel}<br /><span className="muted">{item.mode}</span></td>
+                      <td>{formatPrice(item.fee)}</td>
+                      <td><StatusBadge value={item.status} /></td>
+                      <td><StatusBadge value={item.paymentStatus} /></td>
+                      <td>
+                        {!["cancelled", "completed"].includes(item.status) && (
+                          <button type="button" className="btn btn-danger btn-small" onClick={() => setCancelTarget(item)}>
                             Cancel
                           </button>
                         )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
       <ConfirmDialog
         open={Boolean(cancelTarget)}
         title="Cancel this appointment?"
-        message="The customer will no longer be able to pay for this appointment."
-        confirmText="Cancel appointment"
-        onConfirm={cancel}
-        onCancel={() => setCancelTarget(null)}
+        description={`Cancel ${cancelTarget?.patientName}'s consultation with ${cancelTarget?.doctorName} on ${formatDate(cancelTarget?.date)}? Paid Stripe transactions are refunded; paid SSLCommerz transactions require a manual refund first.`}
+        confirmLabel="Cancel appointment"
+        danger
+        busy={cancelling}
+        onConfirm={confirmCancel}
+        onClose={() => setCancelTarget(null)}
       />
-
-      {detail && (
-        <div className="modal-backdrop" onClick={() => setDetail(null)}>
-          <div className="modal" onClick={(event) => event.stopPropagation()}>
-            <h3>Appointment details</h3>
-            <p><strong>Customer:</strong> {detail.customer?.name} ({detail.customer?.email})</p>
-            <p><strong>Service:</strong> {detail.service?.serviceName}</p>
-            <p><strong>Category:</strong> {detail.service?.category}</p>
-            <p><strong>Date and time:</strong> {formatDate(detail.appointmentDate)} at {detail.timeSlot}</p>
-            <p><strong>Message:</strong> {detail.message || "None"}</p>
-            <p><strong>Price:</strong> {formatPrice(detail.servicePrice)}</p>
-            <p><strong>Appointment status:</strong> <StatusBadge value={detail.status} /></p>
-            <p><strong>Payment status:</strong> <StatusBadge value={detail.paymentStatus} /></p>
-            <p><strong>Requested:</strong> {formatDateTime(detail.createdAt)}</p>
-            <div className="modal-actions">
-              <button className="btn btn-outline btn-small" onClick={() => setDetail(null)}>Close</button>
-            </div>
-          </div>
-        </div>
-      )}
     </DashboardLayout>
   );
 }
