@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, BadgeCheck, CalendarDays, Clock, MapPin, ShieldCheck, Stethoscope, Video } from "lucide-react";
@@ -52,7 +52,7 @@ export default function DoctorDetailPage() {
       });
   }, [id]);
 
-  const loadSlots = () => {
+  const loadSlots = useCallback(() => {
     if (!user || !doctor) return;
     setSlotStatus("loading");
     setSelectedSlot(null);
@@ -65,9 +65,11 @@ export default function DoctorDetailPage() {
         toast.error(err.message);
         setSlotStatus("error");
       });
-  };
+  }, [user, doctor, date, toast]);
 
-  useEffect(loadSlots, [user, doctor, date]);
+  useEffect(() => {
+    loadSlots();
+  }, [loadSlots]);
 
   const handleBooking = async (event) => {
     event.preventDefault();
