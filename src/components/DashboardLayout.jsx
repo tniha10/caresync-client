@@ -47,8 +47,10 @@ const NAV = {
   ],
 };
 
+const AUTH_ROLE = { patient: "user", operator: "operator", admin: "admin" };
+
 export default function DashboardLayout({ role, title, subtitle, children }) {
-  const { ready, user } = useAuthGuard(role);
+  const { ready, user } = useAuthGuard(AUTH_ROLE[role] || role);
   const pathname = usePathname();
   const links = NAV[role] || [];
 

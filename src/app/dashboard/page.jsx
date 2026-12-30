@@ -2,22 +2,28 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useSession } from "@/lib/auth-client";
 import Loading from "@/components/Loading";
-import useAuthGuard from "@/hooks/useAuthGuard";
 
-export default function DashboardIndex() {
+export default function DashboardRouterPage() {
   const router = useRouter();
-  const { ready, user } = useAuthGuard();
+  const { data: session, isPending } = useSession();
 
   useEffect(() => {
-    if (ready) {
-      router.replace(user?.role === "admin" ? "/dashboard/admin" : "/dashboard/customer");
+    if (isPending) return;
+    const user = session?.user;
+    if (!user) {
+      router.replace("/sign-in?redirect=/dashboard");
+      return;
     }
-  }, [ready, user, router]);
+    if (user.isBlocked) {
+      router.replace("/blocked");
+      return;
+    }
+    if (user.role === "admin") router.replace("/dashboard/admin");
+    else if (user.role === "operator") router.replace("/dashboard/operator");
+    else router.replace("/dashboard/patient");
+  }, [isPending, session, router]);
 
-  return (
-    <div className="container section">
-      <Loading text="Opening your dashboard..." />
-    </div>
-  );
+  return <Loading text="Opening your dashboard..." />;
 }
