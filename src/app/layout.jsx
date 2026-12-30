@@ -1,8 +1,6 @@
 import { Plus_Jakarta_Sans, Sora } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import ScrollReveal from "@/components/ScrollReveal";
+import AppShell from "@/components/AppShell";
 import ToastProvider from "@/components/ToastProvider";
 
 const bodyFont = Plus_Jakarta_Sans({
@@ -19,19 +17,17 @@ const displayFont = Sora({
 });
 
 export const metadata = {
-  title: "SalonBook | Salon Appointment Booking",
-  description: "Explore salon services, request appointments and pay securely online at SalonBook.",
+  title: "CareSync | Verified Specialist Care & Telehealth Booking",
+  description:
+    "Find verified medical specialists, compare consultation fees, book in-person or online visits, and manage your care with CareSync.",
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={`${bodyFont.variable} ${displayFont.variable}`}>
         <ToastProvider>
-          <Navbar />
-          <main className="site-main">{children}</main>
-          <Footer />
-          <ScrollReveal />
+          <AppShell>{children}</AppShell>
         </ToastProvider>
       </body>
     </html>
