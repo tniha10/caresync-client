@@ -3,13 +3,21 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { useToast } from "@/components/ToastProvider";
+import { label } from "@/lib/format";
 
 function safeRedirect(value, fallback) {
   if (!value || typeof value !== "string") return fallback;
   if (!value.startsWith("/") || value.startsWith("//")) return fallback;
   return value;
+}
+
+export function dashboardHref(role) {
+  if (role === "admin") return "/dashboard/admin";
+  if (role === "operator") return "/dashboard/operator";
+  return "/dashboard/patient";
 }
 
 function SignInForm() {
@@ -29,14 +37,17 @@ function SignInForm() {
     event.preventDefault();
     setError("");
 
-    if (!email || !password) {
+    if (!email.trim() || !password) {
       setError("Please enter your email and password.");
       return;
     }
 
     try {
       setLoading(true);
-      const { data, error: signInError } = await authClient.signIn.email({ email, password });
+      const { data, error: signInError } = await authClient.signIn.email({
+        email: email.trim(),
+        password,
+      });
 
       if (signInError) {
         setError(signInError.message || "Invalid email or password.");
@@ -44,15 +55,14 @@ function SignInForm() {
       }
 
       if (data?.user?.isBlocked) {
-        // End the session that signIn.email just created before showing the error.
         await authClient.signOut();
-        setError("Your account has been blocked. Please contact the salon.");
+        router.replace("/blocked");
         return;
       }
 
-      const dashboard = data?.user?.role === "admin" ? "/dashboard/admin" : "/dashboard/customer";
-      toast("Welcome back to SalonBook.");
-      router.push(safeRedirect(requestedRedirect, dashboard));
+      const destination = safeRedirect(requestedRedirect, dashboardHref(data?.user?.role));
+      toast.success(`Welcome back, ${data?.user?.name || "there"}.`);
+      router.push(destination);
       router.refresh();
     } catch (err) {
       setError(err.message || "Could not sign in.");
@@ -63,21 +73,17 @@ function SignInForm() {
 
   async function googleSignIn() {
     setError("");
-
+    const destination = safeRedirect(requestedRedirect, "/dashboard");
+    setGoogleLoading(true);
     try {
-      setGoogleLoading(true);
-      const redirect = safeRedirect(requestedRedirect, "/dashboard");
-
       const result = await authClient.signIn.social({
         provider: "google",
-        callbackURL: `${window.location.origin}${redirect}`,
+        callbackURL: `${window.location.origin}${destination}`,
       });
-
       if (result?.error) {
-        const message =
-          result.error.message || `Could not start Google sign-in (error ${result.error.status}).`;
+        const message = result.error.message || "Could not start Google sign-in.";
         setError(message);
-        toast(message, "error");
+        toast.error(message);
         setGoogleLoading(false);
       }
     } catch (err) {
@@ -88,19 +94,20 @@ function SignInForm() {
 
   return (
     <div className="auth-wrap">
-      <div className="auth-card">
-        <span className="eyebrow">Welcome back</span>
-        <h1>Sign in</h1>
-        <p className="muted">Continue managing your salon bookings.</p>
+      <div className="auth-card form-card">
+        <span className="eyebrow"><LockKeyhole size={14} /> Secure patient &amp; specialist access</span>
+        <h1>Sign in to CareSync</h1>
+        <p className="muted">Manage appointments, consultation slots and your care history.</p>
 
-        {error && <div className="form-error">{error}</div>}
+        {error && <div className="form-error" role="alert">{error}</div>}
 
         <form onSubmit={handleSubmit} style={{ marginTop: 20 }}>
           <div className="form-group">
-            <label htmlFor="email">Email</label>
+            <label htmlFor="signin-email">Email</label>
             <input
-              id="email"
+              id="signin-email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="you@example.com"
@@ -108,41 +115,51 @@ function SignInForm() {
             />
           </div>
           <div className="form-group">
-            <label htmlFor="password">Password</label>
+            <div className="label-row">
+              <label htmlFor="signin-password">Password</label>
+              <button
+                type="button"
+                className="btn-link"
+                onClick={() => setShowPassword((visible) => !visible)}
+              >
+                {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
             <input
-              id="password"
+              id="signin-password"
               type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder="Your password"
               required
             />
           </div>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
-            <input
-              type="checkbox"
-              style={{ width: "auto" }}
-              checked={showPassword}
-              onChange={(event) => setShowPassword(event.target.checked)}
-            />
-            Show password
-          </label>
-          <button className="btn btn-primary" style={{ width: "100%" }} disabled={loading || googleLoading}>
+          <button className="btn btn-primary btn-block" disabled={loading || googleLoading}>
             {loading ? "Signing in..." : "Sign In"}
           </button>
         </form>
 
         <div className="divider">or</div>
         <button
+          type="button"
           className="btn google-button"
           onClick={googleSignIn}
           disabled={loading || googleLoading}
         >
           {googleLoading ? "Connecting to Google..." : "Continue with Google"}
         </button>
+        <p className="hint" style={{ marginTop: 10 }}>
+          Google sign-in is available when Google OAuth credentials are configured on the server.
+        </p>
 
         <p className="muted" style={{ marginTop: 20, marginBottom: 0 }}>
-          New here? <Link href="/sign-up" className="btn-link">Create an account</Link>
+          New to CareSync? <Link href="/sign-up" className="btn-link">Create an account</Link>
+        </p>
+        <p className="hint" style={{ marginTop: 10, marginBottom: 0 }}>
+          Administrator accounts are provisioned by the platform administrator, not through public registration. Your role is{" "}
+          <strong>{label("user")}</strong> for patients or <strong>{label("operator")}</strong> for specialists.
         </p>
       </div>
     </div>
@@ -151,7 +168,7 @@ function SignInForm() {
 
 export default function SignInPage() {
   return (
-    <Suspense fallback={<div className="auth-wrap"><p>Loading...</p></div>}>
+    <Suspense fallback={<div className="auth-wrap"><p>Loading sign-in...</p></div>}>
       <SignInForm />
     </Suspense>
   );
