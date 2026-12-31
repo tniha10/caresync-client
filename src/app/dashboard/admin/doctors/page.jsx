@@ -9,7 +9,7 @@ import EmptyState from "@/components/EmptyState";
 import StatusBadge from "@/components/StatusBadge";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, isStoredDocumentUrl, openProtectedDocument } from "@/lib/api";
 import { formatDate, formatPrice } from "@/lib/format";
 
 const FILTERS = ["all", "pending", "approved", "rejected"];
@@ -76,6 +76,19 @@ export default function AdminDoctorsPage() {
     } finally {
       setBusy("");
     }
+  }
+
+  async function openDocument(url) {
+    if (!url) return;
+    if (isStoredDocumentUrl(url)) {
+      try {
+        await openProtectedDocument(url);
+      } catch (err) {
+        toast.error(err.message);
+      }
+      return;
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 
   const visible = filter === "all" ? doctors : doctors.filter((d) => d.verificationStatus === filter);
@@ -174,9 +187,9 @@ export default function AdminDoctorsPage() {
             <div className="form-group">
               <label>License document for verification</label>
               {reviewing.licenseDocumentUrl ? (
-                <a href={reviewing.licenseDocumentUrl} target="_blank" rel="noopener noreferrer" className="btn-link">
+                <button type="button" className="btn-link" onClick={() => openDocument(reviewing.licenseDocumentUrl)}>
                   <ExternalLink size={14} /> Open uploaded license document
-                </a>
+                </button>
               ) : <p className="muted">No license document URL was provided.</p>}
             </div>
             {(reviewing.certificateUrls || []).length > 0 && (
@@ -184,9 +197,9 @@ export default function AdminDoctorsPage() {
                 <label>Additional certificates</label>
                 <div style={{ display: "grid", gap: 6 }}>
                   {reviewing.certificateUrls.map((url, index) => (
-                    <a key={index} href={url} target="_blank" rel="noopener noreferrer" className="btn-link">
+                    <button key={index} type="button" className="btn-link" onClick={() => openDocument(url)}>
                       <ExternalLink size={14} /> Certificate {index + 1}
-                    </a>
+                    </button>
                   ))}
                 </div>
               </div>
