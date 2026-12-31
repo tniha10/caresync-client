@@ -46,6 +46,7 @@ export default function OperatorPatientsPage() {
   }, [doctor, load]);
 
   const selected = appointments.find((item) => item.id === selectedId) || null;
+  const canEditNotes = Boolean(selected && ["in-progress", "completed"].includes(selected.status));
 
   function openClinicalView(item) {
     setSelectedId(item.id);
@@ -71,7 +72,7 @@ export default function OperatorPatientsPage() {
 
   async function savePrescription(event) {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || !canEditNotes) return;
     await updateField(
       selected,
       "prescription",
@@ -226,6 +227,11 @@ export default function OperatorPatientsPage() {
                 </div>
 
                 <form onSubmit={savePrescription}>
+                  {!canEditNotes && (
+                    <p className="muted">
+                      The consultation must be started before notes can be edited.
+                    </p>
+                  )}
                   <div className="form-group">
                     <label htmlFor="prescription-text">Prescription / consultation advice</label>
                     <textarea
@@ -233,6 +239,7 @@ export default function OperatorPatientsPage() {
                       value={prescription}
                       onChange={(event) => setPrescription(event.target.value)}
                       maxLength={5000}
+                      disabled={!canEditNotes}
                       placeholder="Record non-emergency clinical advice for this patient..."
                     />
                   </div>
@@ -243,6 +250,7 @@ export default function OperatorPatientsPage() {
                       type="url"
                       value={notesUrl}
                       onChange={(event) => setNotesUrl(event.target.value)}
+                      disabled={!canEditNotes}
                       placeholder="https://..."
                     />
                   </div>
@@ -254,7 +262,7 @@ export default function OperatorPatientsPage() {
                     <button
                       type="submit"
                       className="btn btn-primary"
-                      disabled={busy === `${selected.id}:prescription`}
+                      disabled={!canEditNotes || busy === `${selected.id}:prescription`}
                     >
                       <Save size={15} /> {busy === `${selected.id}:prescription` ? "Saving..." : "Save Notes"}
                     </button>
