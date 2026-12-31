@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowUpRight, Bot, Send, Sparkles, UserRound } from "lucide-react";
-import { apiRequest, publicRequest } from "@/lib/api";
+import { optionalRequest, publicRequest } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import { useToast } from "@/components/ToastProvider";
 import Loading from "@/components/Loading";
@@ -49,7 +49,7 @@ export default function AiAssistantPage() {
     setSending(true);
 
     try {
-      const result = await apiRequest("/api/ai/chat", {
+      const result = await optionalRequest("/api/ai/chat", {
         method: "POST",
         body: JSON.stringify({ message: trimmed }),
       });
