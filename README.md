@@ -4,13 +4,13 @@ Next.js 15 (App Router) frontend for **CareSync**, a role-based telehealth and s
 
 > **Deployment status:** live URL and repository URLs are intentionally left as placeholders until the project is deployed and pushed. Do not treat sample credentials or sample seeded profiles as real clinical data.
 
-- **Live website:** `PLACEHOLDER — add your Vercel deployment URL`
-- **Client repository:** `PLACEHOLDER — add your GitHub client repository URL`
-- **Server repository:** `PLACEHOLDER — add your GitHub server repository URL`
+- **Live website:** Pending (not deployed yet).
+- **Client repository:** Pending (no public repository URL provided).
+- **Server repository:** Pending (no public repository URL provided).
 
 ## Features
 
-- **Public site:** animated hero and specialist search, live verified doctor directory with compound filters and pagination, doctor profiles with real-time slot booking, 6 department cards, 4-step workflow, About Us, Contact with support ticket creation, and an AI Health Assistant (general guidance only, never diagnosis or prescriptions).
+- **Public site:** animated hero and specialist search, live verified doctor directory with compound filters and pagination, doctor profiles with real-time slot booking, 6 department cards, 4-step workflow, About Us, Contact with public support ticket submission (guests and signed-in users), and an AI Health Assistant (guest-accessible, general guidance only, never diagnosis or prescriptions).
 - **Authentication:** Better Auth with email/password, optional Google OAuth, registration role selection (Patient or Doctor/Operator), password rules, HTTP-only session cookies, JWT tokens for the Express API, blocked-account handling, private route protection and secure logout. Public registration can never create an admin.
 - **Patient dashboard** (`/dashboard/patient`): appointments with status badges, backend-verified payments and downloadable PDF receipts, pending cancellation, consultation notes, and post-visit rating/feedback.
 - **Operator dashboard** (`/dashboard/operator`): session-derived doctor identity, doctor credential application and profile editing, consultation slot CRUD with server-side overlap/duplicate prevention, patient queue with symptoms/history, attendance, status workflow, prescriptions/downloadable notes, and live MongoDB aggregation analytics/earnings.
@@ -97,3 +97,4 @@ Payment callbacks are read-only on the client. Appointment confirmation happens 
 - Sample doctors are seeded with `isSample: true`, and all sample testimonials, statistics, advisory members and partner centers are explicitly labelled as sample content.
 - `npm run build` can run before host environment variables exist, but a real production server requires `MONGODB_URI`, `BETTER_AUTH_SECRET` and `NEXT_PUBLIC_API_URL`.
 - Better Auth generates string UUIDs so the client and Express API share consistent `users._id` values.
+
