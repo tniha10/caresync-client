@@ -34,6 +34,18 @@ function dashboardHref(role) {
   return "/dashboard/patient";
 }
 
+function appointmentsHref(role) {
+  if (role === "admin") return "/dashboard/admin/appointments";
+  if (role === "operator") return "/dashboard/operator/patients";
+  return "/dashboard/patient/appointments";
+}
+
+function appointmentsLabel(role) {
+  if (role === "admin") return "Manage Appointments";
+  if (role === "operator") return "Schedule Queue";
+  return "My Appointments";
+}
+
 export default function Navbar() {
   const { data: session, isPending } = useSession();
   const user = session?.user;
@@ -127,12 +139,12 @@ export default function Navbar() {
                     <LayoutDashboard size={16} /> Dashboard
                   </Link>
                   <Link
-                    href={user.role === "operator" ? "/dashboard/operator/patients" : "/dashboard/patient/appointments"}
+                    href={appointmentsHref(user.role)}
                     className="dropdown-item"
                     role="menuitem"
                   >
                     <CalendarDays size={16} />
-                    {user.role === "operator" ? "Schedule Queue" : "My Appointments"}
+                    {appointmentsLabel(user.role)}
                   </Link>
                   <Link href="/profile" className="dropdown-item" role="menuitem">
                     <Settings size={16} /> Profile Settings
