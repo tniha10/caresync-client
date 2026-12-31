@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Mail, MapPin, PhoneCall, Send } from "lucide-react";
-import { apiRequest } from "@/lib/api";
+import { publicRequest } from "@/lib/api";
 import { useSession } from "@/lib/auth-client";
 import { EMERGENCY_HELPLINE, SUPPORT_HOTLINE } from "@/lib/constants";
 import { useToast } from "@/components/ToastProvider";
@@ -12,25 +12,36 @@ export default function ContactPage() {
   const { data: session } = useSession();
   const user = session?.user;
   const [form, setForm] = useState({
-    name: user?.name || "",
-    email: user?.email || "",
+    name: "",
+    email: "",
     subject: "",
     message: "",
+    website: "",
   });
   const [submitting, setSubmitting] = useState(false);
   const [ticket, setTicket] = useState(null);
+
+  useEffect(() => {
+    if (!user) return;
+    setForm((current) => ({
+      ...current,
+      name: current.name || user.name || "",
+      email: current.email || user.email || "",
+    }));
+  }, [user]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setSubmitting(true);
     try {
-      const result = await apiRequest("/api/contact", {
+      const result = await publicRequest("/api/contact", {
         method: "POST",
         body: JSON.stringify(form),
       });
       setTicket(result.ticket);
-      setForm((current) => ({ ...current, subject: "", message: "" }));
-      toast.success(`Support ticket ${result.ticket.id.slice(-8)} submitted.`);
+      setForm((current) => ({ ...current, subject: "", message: "", website: "" }));
+      const ref = result.ticket?.id && result.ticket.id !== "received" ? result.ticket.id.slice(-8) : "received";
+      toast.success(`Support ticket ${ref} submitted.`);
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -52,11 +63,9 @@ export default function ContactPage() {
         <div className="container grid-2" style={{ alignItems: "start" }}>
           <div className="card">
             <h2>Submit a support ticket</h2>
-            {!user && (
-              <div className="callout callout-warning" style={{ marginBottom: 16 }}>
-                Please <a href="/sign-in?redirect=/contact" style={{ textDecoration: "underline", color: "var(--primary)" }}>sign in</a> to submit a ticket.
-              </div>
-            )}
+            <p className="muted" style={{ marginTop: -4, marginBottom: 16 }}>
+              Signed-in users and guests can submit support requests. We use your email only to follow up on this ticket.
+            </p>
             {ticket && (
               <div className="callout" style={{ borderColor: "var(--success)", marginBottom: 16 }}>
                 <CheckCircle2 size={18} style={{ color: "var(--success)", verticalAlign: "middle" }} />
@@ -67,22 +76,26 @@ export default function ContactPage() {
               <div className="form-grid">
                 <div className="form-group">
                   <label htmlFor="contact-name">Name</label>
-                  <input id="contact-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} disabled={!user} />
+                  <input id="contact-name" required maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
                 </div>
                 <div className="form-group">
                   <label htmlFor="contact-email">Email</label>
-                  <input id="contact-email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} disabled={!user} />
+                  <input id="contact-email" type="email" required maxLength={180} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
                 </div>
                 <div className="form-group full">
                   <label htmlFor="contact-subject">Subject</label>
-                  <input id="contact-subject" required maxLength={200} placeholder="How can we help?" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} disabled={!user} />
+                  <input id="contact-subject" required maxLength={200} placeholder="How can we help?" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} />
+                </div>
+                <div className="form-group full" style={{ display: "none" }} aria-hidden="true">
+                  <label htmlFor="contact-website">Website</label>
+                  <input id="contact-website" tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
                 </div>
                 <div className="form-group full">
                   <label htmlFor="contact-message">Message</label>
-                  <textarea id="contact-message" required maxLength={3000} placeholder="Describe your question..." value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} disabled={!user} />
+                  <textarea id="contact-message" required maxLength={3000} placeholder="Describe your question..." value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} />
                 </div>
               </div>
-              <button type="submit" className="btn btn-primary" disabled={!user || submitting}>
+              <button type="submit" className="btn btn-primary" disabled={submitting}>
                 <Send size={16} /> {submitting ? "Submitting..." : "Submit Ticket"}
               </button>
             </form>
