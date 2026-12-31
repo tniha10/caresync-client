@@ -180,7 +180,7 @@ export default function PatientAppointmentsPage() {
                         {(item.prescription || item.status === "completed") && (
                           <PrescriptionButton appointment={item} />
                         )}
-                        {item.status === "pending" && (
+                        {["pending", "confirmed"].includes(item.status) && (
                           <button type="button" className="btn btn-outline btn-small" onClick={() => setCancelTarget(item)}>
                             Cancel appointment
                           </button>
@@ -212,7 +212,11 @@ export default function PatientAppointmentsPage() {
           <ConfirmDialog
             open={Boolean(cancelTarget)}
             title="Cancel this appointment?"
-            description={`Cancel your ${formatDate(cancelTarget?.date)} consultation with ${cancelTarget?.doctorName}? The reserved slot will be released. Only pending appointments can be cancelled.`}
+            description={
+              cancelTarget?.paymentStatus === "paid"
+                ? `Cancel your ${formatDate(cancelTarget?.date)} consultation with ${cancelTarget?.doctorName}? Paid Stripe appointments will be refunded automatically when possible. Paid SSLCommerz appointments require manual refund through support before cancellation. The slot will be released after a successful cancellation.`
+                : `Cancel your ${formatDate(cancelTarget?.date)} consultation with ${cancelTarget?.doctorName}? The reserved slot will be released and any pending payment will be marked cancelled.`
+            }
             confirmLabel="Cancel appointment"
             danger
             busy={cancelling}
