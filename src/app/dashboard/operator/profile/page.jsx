@@ -7,6 +7,7 @@ import DashboardLayout from "@/components/DashboardLayout";
 import Loading from "@/components/Loading";
 import ErrorState from "@/components/ErrorState";
 import StatusBadge from "@/components/StatusBadge";
+import DocumentUpload from "@/components/DocumentUpload";
 import { useToast } from "@/components/ToastProvider";
 import { apiRequest } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -52,8 +53,24 @@ export default function OperatorProfilePage() {
 
   const setField = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }));
 
+  const addCertificateUrl = (url) => {
+    if (!url) return;
+    setForm((prev) => {
+      const existing = prev.certificateUrls
+        .split(/[\n,]+/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+      if (existing.includes(url)) return prev;
+      return { ...prev, certificateUrls: [...existing, url].join("\n") };
+    });
+  };
+
   async function handleSubmit(event) {
     event.preventDefault();
+    if (!form.licenseDocumentUrl.trim()) {
+      toast.error("A medical license document upload or URL is required.");
+      return;
+    }
     const isApproved = doctor?.verificationStatus === "approved";
     const certificates = form.certificateUrls
       .split(/[\n,]+/)
@@ -178,12 +195,22 @@ export default function OperatorProfilePage() {
                   <input id="doc-affiliation" value={form.clinicAffiliation} onChange={setField("clinicAffiliation")} placeholder="Hospital / board affiliation" maxLength={160} />
                 </div>
                 <div className="form-group full">
-                  <label htmlFor="doc-license-doc">Medical license document URL</label>
-                  <input id="doc-license-doc" type="url" value={form.licenseDocumentUrl} onChange={setField("licenseDocumentUrl")} placeholder="https://... (uploaded license scan for admin review)" />
-                  <span className="hint">Administrators review this document before approving your verification badge.</span>
+                  <DocumentUpload
+                    label="Medical license document"
+                    required
+                    value={form.licenseDocumentUrl}
+                    onChange={(url) => setForm((prev) => ({ ...prev, licenseDocumentUrl: url }))}
+                    hint="Upload a PNG/JPG/WebP scan of your medical license, or paste a secure URL (PDF links supported). Administrators review this before approval."
+                  />
                 </div>
                 <div className="form-group full">
-                  <label htmlFor="doc-certificates">Additional certificate URLs (one per line, max 8)</label>
+                  <DocumentUpload
+                    label="Add certificate / credential document (optional)"
+                    value=""
+                    onChange={addCertificateUrl}
+                    hint="Upload a certificate scan or paste a URL. Uploaded certificate URLs are added to the list below (max 8)."
+                  />
+                  <label htmlFor="doc-certificates" style={{ marginTop: 10 }}>Certificate document URLs (one per line, max 8)</label>
                   <textarea id="doc-certificates" value={form.certificateUrls} onChange={setField("certificateUrls")} placeholder="https://example.com/fellowship-certificate.pdf" />
                 </div>
                 <div className="form-group full">
